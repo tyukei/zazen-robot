@@ -1,0 +1,7 @@
+/out/
+/manifest.local.json
+/heartbeat/ota_credentials.h
+/.env
+/credentials/
+*.pem
+*.key

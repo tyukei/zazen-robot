@@ -1,0 +1,20 @@
+{
+  "include": [
+    "./manifest.json"
+  ],
+  "config": {
+    "heartbeatBridgeOnly": true,
+    "heartbeat": {
+      "source": "bridge",
+      "bridge": {
+        "host": "192.0.2.10",
+        "port": 80,
+        "token": "REPLACE_WITH_BRIDGE_TOKEN",
+        "wifi": {
+          "ssid": "YOUR_WIFI_SSID",
+          "password": "YOUR_WIFI_PASSWORD"
+        }
+      }
+    }
+  }
+}

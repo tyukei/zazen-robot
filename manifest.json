@@ -1,0 +1,71 @@
+{
+  "include": [
+    "$(MODDABLE)/examples/manifest_base.json",
+    "$(MODDABLE)/examples/manifest_net.json",
+    "$(MODDABLE)/examples/manifest_piu.json",
+    "$(MODULES)/base/modules/manifest.json",
+    "$(MODULES)/files/preference/manifest.json",
+    "$(MODULES)/io/manifest.json",
+    "$(MODULES)/network/wifi/manifest.json",
+    "$(MODULES)/io/pwm/manifest.json"
+  ],
+  "defines": {
+    "XS_MODS": 0
+  },
+  "modules": {
+    "main": "./heartbeat/runtime",
+    "embedded:network/http/client": "$(MODDABLE)/examples/io/tcp/httpclient/httpclient",
+    "heartbeat/pulse": "./heartbeat/pulse",
+    "heartbeat/bridge": "./heartbeat/bridge",
+    "heartbeat/usb-diagnostic": "./heartbeat/usb-diagnostic",
+    "heartbeat/rhythm-view": "./heartbeat/rhythm-view",
+    "heartbeat/core2-tilt-pwm": "./heartbeat/core2-tilt-pwm",
+    "sg90-calibration": "./heartbeat/sg90-calibration"
+  },
+  "config": {
+    "heartbeat": {
+      "source": "demo"
+    },
+    "driver": {
+      "type": "none"
+    },
+    "startupSound": false,
+    "startupVibration": false,
+    "sntp": false,
+    "ssid": false
+  },
+  "resources": {
+    "*-mask": [
+      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-24"
+    ],
+    "*-alpha": [
+      "./assets/r-peak",
+      {
+        "source": "./assets/fonts/k8x12",
+        "size": 88,
+        "characters": "123カツ！"
+      }
+    ]
+  },
+  "platforms": {
+    "esp32": {
+      "include": [
+        "$(MODULES)/io/analog/manifest.json"
+      ]
+    }
+  },
+  "typescript": {
+    "tsconfig": {
+      "compilerOptions": {
+        "noImplicitAny": false,
+        "lib": [
+          "es2025",
+          "esnext.disposable"
+        ]
+      }
+    }
+  },
+  "build": {
+    "NAME": "zazen-stackchan"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "include": [
+    "./manifest.json"
+  ],
+  "modules": {
+    "heartbeat/ota": "./heartbeat/ota"
+  },
+  "platforms": {
+    "esp32": {
+      "dependency": [
+        {
+          "idf": "app_update"
+        },
+        {
+          "idf": "esp_https_server"
+        },
+        {
+          "idf": "esp_timer"
+        }
+      ]
+    }
+  }
+}

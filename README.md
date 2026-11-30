@@ -36,6 +36,9 @@ idf.py -C out/tmp/esp32/m5stack_core2/release/zazen-stackchan/xsProj-esp32 -p /d
 | <img src="https://akizukidenshi.com/img/goods/M/108761.jpg" alt="SG90マイクロサーボ" width="96"> | SG90サーボ 2個（横・縦） | [秋月電子](https://akizukidenshi.com/catalog/g/g108761/) |
 | <img src="https://akizukidenshi.com/img/goods/M/115673.jpg" alt="ESP32-DevKitC-32E開発ボード" width="96"> | ESP32-DevKitC-32E（実測の送信用） | [秋月電子](https://akizukidenshi.com/catalog/g/g115673/) |
 | <img src="https://cdn-shop.adafruit.com/145x109/1093-11.jpg" alt="Pulse Sensor Amped アナログ脈波センサー" width="96"> | Pulse Sensor Amped（実測用の購入候補） | [マルツ](https://www.marutsu.co.jp/pc/i/26628080/) |
+| <img src="https://akizukidenshi.com/img/goods/M/100315.jpg" alt="ブレッドボード EIC-801" width="96"> | ブレッドボード EIC-801（実測用の試作配線） | [秋月電子](https://akizukidenshi.com/catalog/g/g100315/) |
+| <img src="https://akizukidenshi.com/img/goods/M/102315.jpg" alt="オス–オスのジャンパーワイヤーセット" width="96"> | ジャンパーワイヤー オス–オス（ブレッドボード内の配線） | [秋月電子](https://akizukidenshi.com/catalog/g/g102315/) |
+| <img src="https://akizukidenshi.com/img/goods/M/108932.jpg" alt="オス–メスのジャンパーワイヤー" width="96"> | ジャンパーワイヤー オス–メス（センサーのオス端子を延長するとき） | [秋月電子](https://akizukidenshi.com/catalog/g/g108932/) |
 
 USBデータケーブルとサーボ配線も用意します。実測には、Wi-FiとCore2の受信仕様に合う送信ファームウェアが必要です。[接続と受信仕様](docs/setup.md#実測のセットアップ)
 

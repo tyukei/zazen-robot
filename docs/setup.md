@@ -9,21 +9,25 @@
 
 Core2 for AWSのPort AでSG90を使用します。横サーボがGPIO33、縦サーボがGPIO32です。
 
-## Core2用にビルド
+## 実測のセットアップ
 
-Moddable SDK 8.3.0（Linux用ツールと `fontbm` を含む）、ESP-IDF 6.0、Node.js、TypeScript 6の `tsc`、Python 3を使います。ESP-IDFの環境を有効にし、`MODDABLE` にSDKディレクトリを指定してから実行します。
+送信側は `esp32dev` 構成のESP32です。アナログ脈波センサーを3.3 Vで給電し、GNDを共有してアナログ出力を送信側のGPIO34に接続します。Pulse Sensor Ampedはこの構成で使える仕様の購入候補で、今回使った実機のセンサー型番は未確認です。[PulseSensor仕様](https://pulsesensor.com/products/pulse-sensor-amped)
+
+Core2と送信側ESP32を同じWi-Fiにつなぎます。送信側には、下記の受信仕様に合うブリッジ用ファームウェアが必要です。公開版の HeartRateApp は配線や測定の参考になります。Core2が使う `/bpm` は、この公開版に含まれていません。[送信側の参考コード](https://github.com/tyukei/HeartRateApp)
+
+Core2側は [ツールを導入](install.md)したあと、リポジトリのルートで設定テンプレートをコピーします。
 
 ```sh
-./scripts/build-core2.sh
+cp manifest.bridge.example.json manifest.local.json
 ```
 
-引数なしではデモ心拍で動きます。実測に切り替えるには `manifest.bridge.example.json` を `manifest.local.json` にコピーし、ブリッジのIPv4アドレス・ポート・トークンとCore2のWi-Fi設定を入力します。
+`manifest.local.json` に、ブリッジの固定IPv4アドレス・ポート・トークンとCore2のWi-Fi設定を入力してビルドします。
 
 ```sh
 ./scripts/build-core2.sh manifest.local.json
 ```
 
-ブリッジは `GET /bpm` にBearerトークン付きで応答し、`{"version":2,"bpm":72,"beat":1,"ageMs":0}` 形式のJSONを返します。生波形を使う場合、`GET /data` は `{"signals":[123,456]}` 形式を返します。
+ブリッジは `GET /bpm` のBearerトークンを検証し、`{"version":2,"bpm":72,"beat":1,"ageMs":0}` 形式のJSONを返します。`beat` は拍ごとの連番、`ageMs` は測定値の経過時間（ミリ秒）です。生波形を使う場合、`GET /data` は `{"signals":[123,456]}` 形式でADCサンプルを返します。
 
 アプリイメージは `out/tmp/esp32/m5stack_core2/release/zazen-stackchan/xsProj-esp32/build/xs_esp32.bin` に生成されます。初回のUSB書き込みには、同じプロジェクトディレクトリを指定して `idf.py -C <プロジェクトディレクトリ> -p <シリアルポート> flash` を使います。
 

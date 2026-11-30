@@ -30,10 +30,16 @@ idf.py -C out/tmp/esp32/m5stack_core2/release/zazen-stackchan/xsProj-esp32 -p /d
 
 ## 必要なもの
 
-- M5Stack Core2 for AWS、SG90サーボ2個、USBデータケーブル、サーボ配線。[Core2（秋月電子）](https://akizukidenshi.com/catalog/g/g117205/)・[SG90（秋月電子）](https://akizukidenshi.com/catalog/g/g108761)
-- 実測用に、送信用ESP32開発ボード、3.3 V対応のアナログ脈波センサー、Wi-Fi。センサーは購入候補です。[ESP32-DevKitC-32E（秋月電子）](https://akizukidenshi.com/catalog/g/g115673/)・[Pulse Sensor Amped（マルツ）](https://www.marutsu.co.jp/pc/i/26628080/)
+| 画像 | 部品 | 購入先 |
+| --- | --- | --- |
+| <img src="https://akizukidenshi.com/img/goods/M/117205.jpg" alt="M5Stack Core2 for AWS" width="96"> | M5Stack Core2 for AWS（本体） | [秋月電子](https://akizukidenshi.com/catalog/g/g117205/) |
+| <img src="https://akizukidenshi.com/img/goods/M/108761.jpg" alt="SG90マイクロサーボ" width="96"> | SG90サーボ 2個（横・縦） | [秋月電子](https://akizukidenshi.com/catalog/g/g108761/) |
+| <img src="https://akizukidenshi.com/img/goods/M/115673.jpg" alt="ESP32-DevKitC-32E開発ボード" width="96"> | ESP32-DevKitC-32E（実測の送信用） | [秋月電子](https://akizukidenshi.com/catalog/g/g115673/) |
+| <img src="https://cdn-shop.adafruit.com/145x109/1093-11.jpg" alt="Pulse Sensor Amped アナログ脈波センサー" width="96"> | Pulse Sensor Amped（実測用の購入候補） | [マルツ](https://www.marutsu.co.jp/pc/i/26628080/) |
 
-実測には、Core2の受信仕様に合う送信ファームウェアも必要です。[接続と受信仕様](docs/setup.md#実測のセットアップ)
+USBデータケーブルとサーボ配線も用意します。実測には、Wi-FiとCore2の受信仕様に合う送信ファームウェアが必要です。[接続と受信仕様](docs/setup.md#実測のセットアップ)
+
+部品画像は秋月電子通商とAdafruitの商品ページを参照しています。[Pulse Sensor Ampedの画像出典](https://www.adafruit.com/product/1093)
 
 ## コードエージェント用
 

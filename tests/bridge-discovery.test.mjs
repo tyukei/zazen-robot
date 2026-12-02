@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import { createContext, SourceTextModule, SyntheticModule } from 'node:vm'
+import { loadFirmware } from './load-firmware.mjs'
 
 const OLD = '10.116.122.106'
 const CURRENT = '10.144.122.106'
 const HOST = 'zazen-heart.local'
 const TOKEN = 'test-fixture-token-for-bpm'
 
-async function fixture() {
+async function fixture(expectedHost = HOST) {
   let now = 0
   const timers = new Map()
   const addresses = new Map()
@@ -17,7 +15,7 @@ async function fixture() {
   const sockets = new Set()
   let advertised
   let reply = (id, address) => ({ id, flags: 0x8400, answers: [
-    { qtype: 1, qclass: 1, ttl: 10, qname: HOST.split('.'), rdata: address },
+    { qtype: 1, qclass: 1, ttl: 10, qname: expectedHost.split('.'), rdata: address },
   ] })
   let queries = 0
   const time = { get ticks() { return now } }
@@ -49,7 +47,7 @@ async function fixture() {
     write(query, address, port) {
       assert.equal(address, '224.0.0.251')
       assert.equal(port, 5353)
-      assert.deepEqual(query.question, [0, HOST, 1, 1])
+      assert.deepEqual(query.question, [0, expectedHost, 1, 1])
       queries++
       if (!advertised) return
       const packet = reply(query.id, advertised)
@@ -117,25 +115,9 @@ async function fixture() {
     'time': time,
     'timer': timer,
   }
-  const context = createContext()
-  const polyfill = new SourceTextModule('String.fromArrayBuffer = (buffer) => buffer', { context })
-  await polyfill.link(() => {})
-  await polyfill.evaluate()
-  const modules = new Map()
-  function load(name) {
-    if (!modules.has(name)) {
-      const module = Object.hasOwn(mocks, name)
-        ? new SyntheticModule(['default'], function () { this.setExport('default', mocks[name]) }, { context })
-        : new SourceTextModule(stripTypeScriptTypes(readFileSync(new URL(`../${name}.ts`, import.meta.url), 'utf8'),
-          { mode: 'transform' }),
-          { context, identifier: name })
-      modules.set(name, module)
-    }
-    return modules.get(name)
-  }
-  const bridge = load('heartbeat/bridge')
-  await bridge.link(load)
-  await bridge.evaluate()
+  const [bridge, target] = await loadFirmware(['heartbeat/bridge', 'heartbeat/bridge-target'],
+    Object.fromEntries(Object.entries(mocks).map(([name, value]) => [name, { default: value }])),
+    'String.fromArrayBuffer = (buffer) => buffer')
   const bpms = []
   const raw = []
   const status = []
@@ -151,10 +133,11 @@ async function fixture() {
       ] })
       return () => { reply = correct }
     },
-    start(host = HOST) {
-      return bridge.namespace.startBridge(host, 80, TOKEN, (bpm) => bpms.push(bpm),
-        (responding) => status.push(responding), (body) => raw.push(...JSON.parse(body).signals))
+    start(host = expectedHost, allowPeer) {
+      return bridge.startBridge(host, 80, TOKEN, (bpm) => bpms.push(bpm),
+        (responding) => status.push(responding), (body) => raw.push(...JSON.parse(body).signals), allowPeer)
     },
+    sameLAN(ip) { return target.isBridgePeer(ip, '10.144.122.215', '255.255.255.0') },
   }
 }
 
@@ -232,5 +215,30 @@ test('fixed IPv4 and bearer rejection keep their existing behavior', async () =>
   assert.equal(f.status.at(-1), false)
   assert.equal(f.bpms.at(-1), null)
   assert.equal(f.raw.length, 0)
+  stop()
+})
+
+test('custom mDNS name never opens HTTP to public or off-link answers', async () => {
+  const f = await fixture('pulse-room.local')
+  f.advertised = '8.8.8.8'
+  const stop = f.start(undefined, f.sameLAN)
+  f.advance(1000)
+  f.advertised = OLD
+  f.advance(1500)
+  assert.equal(f.requests.length, 0)
+  f.advertised = CURRENT
+  f.addresses.set(CURRENT, { bpm: 90, raw: 2048 })
+  f.advance(1500)
+  assert.ok(f.requests.every(({ ip }) => ip === CURRENT))
+  assert.equal(f.bpms.at(-1), 90)
+  stop()
+})
+
+test('fixed off-link address never opens an HTTP connection', async () => {
+  const f = await fixture()
+  const stop = f.start(OLD, f.sameLAN)
+  f.advance(1800)
+  assert.equal(f.requests.length, 0)
+  assert.equal(f.queries, 0)
   stop()
 })

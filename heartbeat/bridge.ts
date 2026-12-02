@@ -1,7 +1,7 @@
 import TCP from 'embedded:io/socket/tcp'
 import HTTPClient from 'embedded:network/http/client'
 import { BridgeReadings, elapsed } from 'heartbeat/pulse'
-import { BRIDGE_HOST, resolveBridge } from 'heartbeat/resolve-bridge'
+import { resolveBridge } from 'heartbeat/resolve-bridge'
 import Modules from 'modules'
 import Time from 'time'
 import Timer from 'timer'
@@ -25,6 +25,7 @@ export function startBridge(
   onReading: (bpm: number | null, now: number, ageMs?: number) => void,
   onResponse?: (responding: boolean, now: number) => void,
   onRaw?: (body: string, now: number) => void,
+  allowPeer?: (ip: string) => boolean,
 ) {
   let rawNext = true
   let rawFailedAt: number | undefined
@@ -38,7 +39,7 @@ export function startBridge(
   }
   let active: HTTPClient | undefined
   let timeout: ReturnType<typeof Timer.set> | undefined
-  const discover = host === BRIDGE_HOST
+  const discover = host.endsWith('.local')
   let address = discover ? undefined : host
   let lookup: (() => void) | undefined
   let lastLookup: number | undefined
@@ -59,10 +60,12 @@ export function startBridge(
     if (discover && !lookup && (lastLookup === undefined ||
         elapsed(started, lastLookup) >= (address ? RESOLVE_INTERVAL_MS : RETRY_MS))) {
       lastLookup = started
-      lookup = resolveBridge((resolved) => {
+      lookup = resolveBridge(host, (resolved) => {
         lookup = undefined
         if (stopped) return
-        if (resolved && resolved !== address) {
+        if (resolved && allowPeer && !allowPeer(resolved)) {
+          report('bridge-peer-outside-lan')
+        } else if (resolved && resolved !== address) {
           close()
           address = resolved
           failedAt = rawFailedAt = undefined
@@ -74,6 +77,11 @@ export function startBridge(
       })
     }
     if (!address) return
+    if (allowPeer && !allowPeer(address)) {
+      report('bridge-peer-outside-lan')
+      if (discover) address = undefined
+      return
+    }
     const rawAvailable = onRaw && (rawFailedAt === undefined || elapsed(started, rawFailedAt) >= 5000)
     const bpmAvailable = failedAt === undefined || elapsed(started, failedAt) >= RETRY_MS
     const raw = !!rawAvailable && (rawNext || !bpmAvailable)

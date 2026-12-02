@@ -3,14 +3,9 @@ import DNS from 'dns'
 import Parser from 'dns/parser'
 import Serializer from 'dns/serializer'
 import Timer from 'timer'
+import { isIPv4 } from 'heartbeat/bridge-target'
 
-export const BRIDGE_HOST = 'zazen-heart.local'
-
-export function isIPv4(host: string) {
-  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split('.').every((part) => Number(part) <= 255)
-}
-
-export function resolveBridge(onAddress: (address?: string) => void) {
+export function resolveBridge(host: string, onAddress: (address?: string) => void) {
   const id = 1 + Math.floor(Math.random() * 65535)
   let socket: UDP | undefined
   let timeout: ReturnType<typeof Timer.set> | undefined
@@ -31,7 +26,7 @@ export function resolveBridge(onAddress: (address?: string) => void) {
   // Match the transaction and the A record's name before opening HTTP.
   try {
     const query = new Serializer({ query: true, opcode: DNS.OPCODE.QUERY, id })
-    query.add(DNS.SECTION.QUESTION, BRIDGE_HOST, DNS.RR.A, DNS.CLASS.IN)
+    query.add(DNS.SECTION.QUESTION, host, DNS.RR.A, DNS.CLASS.IN)
     socket = new UDP({
       onReadable(count) {
         while (count-- && socket === this) {
@@ -44,7 +39,7 @@ export function resolveBridge(onAddress: (address?: string) => void) {
             for (let i = 0; i < packet.answers; i++) {
               const answer = packet.answer(i)
               if (answer?.qtype === DNS.RR.A && (answer.qclass & 0x7fff) === DNS.CLASS.IN &&
-                  answer.ttl > 0 && answer.qname.join('.').toLowerCase() === BRIDGE_HOST &&
+                  answer.ttl > 0 && answer.qname.join('.').toLowerCase() === host &&
                   typeof answer.rdata === 'string' && isIPv4(answer.rdata) && answer.rdata !== '0.0.0.0') {
                 address = answer.rdata
                 break

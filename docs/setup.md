@@ -31,6 +31,14 @@ cp manifest.bridge.example.json manifest.local.json
 
 アプリイメージは `out/tmp/esp32/m5stack_core2/release/zazen-stackchan/xsProj-esp32/build/xs_esp32.bin` に生成されます。初回のUSB書き込みには、同じプロジェクトディレクトリを指定して `idf.py -C <プロジェクトディレクトリ> -p <シリアルポート> flash` を使います。
 
+## スマホで接続先を変更する
+
+Core2がWi-Fiにつながると、画面上部に `http://<Core2のIP>:8080` が表示されます。センサーが停止中でも、同じWi-FiのスマホからそのURLを開くと、現在の接続先と受信状態を確認できます。Core2画面上部をタップすると、保存に使う8桁のコードが2分間表示されます。
+
+接続先には `.local` 名またはCore2と同じサブネットのプライベートIPv4を指定できます。保存するとすぐ切り替わり、電源を入れ直しても保持されます。「自動設定に戻す」を選ぶと `zazen-heart.local` に戻ります。受信状態は「状態を更新」で読み直せます。
+
+設定画面は信頼できる同じWi-Fi内で使うHTTPページです。OTAは引き続きHTTPSポート8443を使います。設定画面への入力は接続先と本体に表示されたコードのみです。
+
 ## Wi-Fi OTAを使う場合
 
 ブリッジ用の `manifest.local.json` の `include` を `./manifest.ota.json` に切り替え、ビルド前に `heartbeat/ota_credentials.h` をローカルで用意します。TLS証明書と秘密鍵をそれぞれ `static const uint8_t ota_certificate[]` と `static const uint8_t ota_private_key[]` に格納し、`OTA_AUTH_HEADER` に `"Bearer <専用トークン>"`、`OTA_BUILD_ID` にビルドIDを定義します。設定と資格情報はGitの管理対象外です。

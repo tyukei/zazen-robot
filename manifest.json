@@ -8,6 +8,7 @@
     "$(MODULES)/io/manifest.json",
     "$(MODULES)/network/wifi/manifest.json",
     "$(MODULES)/network/mdns/manifest.json",
+    "$(MODULES)/network/http/manifest.json",
     "$(MODULES)/io/pwm/manifest.json"
   ],
   "defines": {
@@ -22,7 +23,9 @@
     "heartbeat/rhythm-view": "./heartbeat/rhythm-view",
     "heartbeat/core2-tilt-pwm": "./heartbeat/core2-tilt-pwm",
     "sg90-calibration": "./heartbeat/sg90-calibration",
-    "heartbeat/resolve-bridge": "./heartbeat/resolve-bridge"
+    "heartbeat/resolve-bridge": "./heartbeat/resolve-bridge",
+    "heartbeat/bridge-target": "./heartbeat/bridge-target",
+    "heartbeat/bridge-settings": "./heartbeat/bridge-settings"
   },
   "config": {
     "heartbeat": {
@@ -38,7 +41,8 @@
   },
   "resources": {
     "*-mask": [
-      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-24"
+      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-24",
+      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-16"
     ],
     "*-alpha": [
       "./assets/r-peak",
@@ -51,6 +55,9 @@
   },
   "platforms": {
     "esp32": {
+      "modules": {
+        "heartbeat/bridge-lan": "./heartbeat/bridge-lan"
+      },
       "include": [
         "$(MODULES)/io/analog/manifest.json"
       ]

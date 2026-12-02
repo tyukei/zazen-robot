@@ -7,7 +7,7 @@
     "heartbeat": {
       "source": "bridge",
       "bridge": {
-        "host": "192.0.2.10",
+        "host": "zazen-heart.local",
         "port": 80,
         "token": "REPLACE_WITH_BRIDGE_TOKEN",
         "wifi": {

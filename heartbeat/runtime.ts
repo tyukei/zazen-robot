@@ -10,6 +10,7 @@ import Preference from 'preference'
 import Time from 'time'
 import Timer from 'timer'
 import WiFi from 'wifi'
+import { BRIDGE_HOST, isIPv4 } from 'heartbeat/resolve-bridge'
 import Net from 'net'
 import type AudioOut from 'pins/audioout'
 
@@ -360,9 +361,9 @@ function startHeartbeat() {
       stop?.()
       if (!demo && source === 'analog') stopInput = startAnalog(settings.analog, receive)
       if (!demo && source === 'bridge' && bridgeReady && inputEnabled) {
-        const { host, port = 80, token } = settings.bridge ?? {}
-        if (!host || !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.split('.').some((part) => Number(part) > 255))
-          throw new Error('bridge requires a fixed IPv4 address')
+        const { host = BRIDGE_HOST, port = 80, token } = settings.bridge ?? {}
+        if (host !== BRIDGE_HOST && !isIPv4(host))
+          throw new Error('bridge requires zazen-heart.local or an IPv4 address')
         if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid bridge port')
         if (!token || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) throw new Error('bridge token is required')
         stopInput = startBridge(host, port, token, receive, showConnection ? (responding, now) => {
@@ -465,6 +466,7 @@ function startHeartbeat() {
         WiFi.mode = WiFi.Mode.station
         const options = { ssid, password }
         let retry: ReturnType<typeof Timer.set> | undefined
+        let bridgeLocalIP: string | undefined
         const reconnect = () => {
           if (retry !== undefined) return
           retry = Timer.set(() => {
@@ -480,22 +482,24 @@ function startHeartbeat() {
         new WiFi(options, (message) => {
           if (message === WiFi.gotIP) {
             usbDiagnostic('wifi-connected')
+            const ip = Net.get('IP')
             if (ota) {
-              const ip = Net.get('IP')
               if (typeof ip === 'string' && ota.start()) usbDiagnostic(`ota-ready ${ip}`)
               else usbDiagnostic('ota-start-error')
             }
             if (retry !== undefined) Timer.clear(retry)
             retry = undefined
-            if (bridgeOnly && !bridgeReady) {
+            if (typeof ip === 'string' && ip !== bridgeLocalIP) {
+              bridgeLocalIP = ip
               bridgeReady = true
-              switchSource(false)
+              switchSource(demo)
             }
           } else if (message === WiFi.disconnected) {
             usbDiagnostic('wifi-disconnected')
-            if (bridgeOnly && bridgeReady) {
+            bridgeLocalIP = undefined
+            if (bridgeReady) {
               bridgeReady = false
-              switchSource(false)
+              switchSource(demo)
             }
             reconnect()
           }

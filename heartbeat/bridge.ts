@@ -1,6 +1,7 @@
 import TCP from 'embedded:io/socket/tcp'
 import HTTPClient from 'embedded:network/http/client'
 import { BridgeReadings, elapsed } from 'heartbeat/pulse'
+import { BRIDGE_HOST, resolveBridge } from 'heartbeat/resolve-bridge'
 import Modules from 'modules'
 import Time from 'time'
 import Timer from 'timer'
@@ -8,9 +9,9 @@ import Timer from 'timer'
 const POLL_MS = 100
 const RETRY_MS = 1000
 const REQUEST_TIMEOUT_MS = 1200
+const RESOLVE_INTERVAL_MS = 15000
 const MAX_BODY_BYTES = 128
 
-// Runtime configuration accepts only a fixed IPv4 address.
 class FixedAddress {
   resolve({ host, onResolved }: { host: string; onResolved: (host: string, address: string) => void }) {
     onResolved(host, host)
@@ -37,6 +38,11 @@ export function startBridge(
   }
   let active: HTTPClient | undefined
   let timeout: ReturnType<typeof Timer.set> | undefined
+  const discover = host === BRIDGE_HOST
+  let address = discover ? undefined : host
+  let lookup: (() => void) | undefined
+  let lastLookup: number | undefined
+  let stopped = false
 
   const close = () => {
     const client = active
@@ -50,15 +56,39 @@ export function startBridge(
   const poll = () => {
     if (active) return
     const started = Time.ticks
+    if (discover && !lookup && (lastLookup === undefined ||
+        elapsed(started, lastLookup) >= (address ? RESOLVE_INTERVAL_MS : RETRY_MS))) {
+      lastLookup = started
+      lookup = resolveBridge((resolved) => {
+        lookup = undefined
+        if (stopped) return
+        if (resolved && resolved !== address) {
+          close()
+          address = resolved
+          failedAt = rawFailedAt = undefined
+          rawNext = true
+          report('mdns-resolved')
+        } else if (!resolved && !address) {
+          report('mdns-unavailable')
+        }
+      })
+    }
+    if (!address) return
     const rawAvailable = onRaw && (rawFailedAt === undefined || elapsed(started, rawFailedAt) >= 5000)
     const bpmAvailable = failedAt === undefined || elapsed(started, failedAt) >= RETRY_MS
     const raw = !!rawAvailable && (rawNext || !bpmAvailable)
     if (!raw && !bpmAvailable) return
     rawNext = !raw
     let client: HTTPClient | undefined
-    const failed = () => {
-      if (client && active !== client) return
+    const failed = (transport = false) => {
+      if (stopped || (client && active !== client)) return
       close()
+      if (transport && discover) {
+        address = undefined
+        onResponse?.(false, Time.ticks)
+        onReading(null, Time.ticks)
+        return
+      }
       if (raw) { rawFailedAt = Time.ticks; return }
       failedAt = Time.ticks
       onResponse?.(false, Time.ticks)
@@ -66,11 +96,21 @@ export function startBridge(
     }
 
     try {
-      client = new HTTPClient({ host, port, socket: { io: TCP }, dns: { io: FixedAddress }, onError: () => { if (client && active === client) { report('http-socket-error'); failed() } } })
+      client = new HTTPClient({
+        host: address,
+        port,
+        socket: { io: TCP },
+        dns: { io: FixedAddress },
+        onError: () => {
+          if (client && active !== client) return
+          report('http-socket-error')
+          failed(true)
+        },
+      })
       active = client
       let body = ''
       let bytes = 0
-      timeout = Timer.set(() => { report('http-timeout'); failed() }, REQUEST_TIMEOUT_MS)
+      timeout = Timer.set(() => { report('http-timeout'); failed(true) }, REQUEST_TIMEOUT_MS)
       let httpOK = false
       client.request({
         path: raw ? '/data' : '/bpm',
@@ -101,7 +141,7 @@ export function startBridge(
         onDone(error) {
           if (client !== active) return
           if (error) {
-            failed()
+            failed(true)
             return
           }
           close()
@@ -133,14 +173,16 @@ export function startBridge(
       })
     } catch {
       report('http-exception')
-      failed()
+      failed(true)
     }
   }
 
   poll()
   const timer = Timer.repeat(poll, POLL_MS)
   return () => {
+    stopped = true
     Timer.clear(timer)
+    lookup?.()
     close()
   }
 }

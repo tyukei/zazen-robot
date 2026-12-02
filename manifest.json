@@ -7,6 +7,7 @@
     "$(MODULES)/files/preference/manifest.json",
     "$(MODULES)/io/manifest.json",
     "$(MODULES)/network/wifi/manifest.json",
+    "$(MODULES)/network/mdns/manifest.json",
     "$(MODULES)/io/pwm/manifest.json"
   ],
   "defines": {
@@ -20,7 +21,8 @@
     "heartbeat/usb-diagnostic": "./heartbeat/usb-diagnostic",
     "heartbeat/rhythm-view": "./heartbeat/rhythm-view",
     "heartbeat/core2-tilt-pwm": "./heartbeat/core2-tilt-pwm",
-    "sg90-calibration": "./heartbeat/sg90-calibration"
+    "sg90-calibration": "./heartbeat/sg90-calibration",
+    "heartbeat/resolve-bridge": "./heartbeat/resolve-bridge"
   },
   "config": {
     "heartbeat": {

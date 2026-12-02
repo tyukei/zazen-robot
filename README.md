@@ -2,6 +2,12 @@
 
 座禅中の心拍を表示し、100 BPM以上になると音と首の動きで「カツ！」と知らせるスタックちゃんです。
 
+https://github.com/user-attachments/assets/c59fe0d2-15c1-49a8-96bb-294ed573f1a5
+
+https://github.com/user-attachments/assets/c6f116c9-f61e-4aff-abb0-37ae08667635
+
+
+
 ![座禅中、カウントダウン、カツ！の画面イメージ](docs/screen-demo.png)
 
 ## 始め方

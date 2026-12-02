@@ -50,6 +50,11 @@
         "source": "./assets/fonts/k8x12",
         "size": 88,
         "characters": "123カツ！"
+      },
+      {
+        "source": "./assets/fonts/k8x12",
+        "size": 32,
+        "characters": "精神が乱れておる。こころ穏やか"
       }
     ]
   },

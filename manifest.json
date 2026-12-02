@@ -7,6 +7,8 @@
     "$(MODULES)/files/preference/manifest.json",
     "$(MODULES)/io/manifest.json",
     "$(MODULES)/network/wifi/manifest.json",
+    "$(MODULES)/network/mdns/manifest.json",
+    "$(MODULES)/network/http/manifest.json",
     "$(MODULES)/io/pwm/manifest.json"
   ],
   "defines": {
@@ -20,7 +22,10 @@
     "heartbeat/usb-diagnostic": "./heartbeat/usb-diagnostic",
     "heartbeat/rhythm-view": "./heartbeat/rhythm-view",
     "heartbeat/core2-tilt-pwm": "./heartbeat/core2-tilt-pwm",
-    "sg90-calibration": "./heartbeat/sg90-calibration"
+    "sg90-calibration": "./heartbeat/sg90-calibration",
+    "heartbeat/resolve-bridge": "./heartbeat/resolve-bridge",
+    "heartbeat/bridge-target": "./heartbeat/bridge-target",
+    "heartbeat/bridge-settings": "./heartbeat/bridge-settings"
   },
   "config": {
     "heartbeat": {
@@ -36,7 +41,8 @@
   },
   "resources": {
     "*-mask": [
-      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-24"
+      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-24",
+      "$(MODDABLE)/examples/assets/fonts/OpenSans-Regular-16"
     ],
     "*-alpha": [
       "./assets/r-peak",
@@ -44,11 +50,19 @@
         "source": "./assets/fonts/k8x12",
         "size": 88,
         "characters": "123カツ！"
+      },
+      {
+        "source": "./assets/fonts/k8x12",
+        "size": 32,
+        "characters": "精神が乱れておる。こころ穏やか"
       }
     ]
   },
   "platforms": {
     "esp32": {
+      "modules": {
+        "heartbeat/bridge-lan": "./heartbeat/bridge-lan"
+      },
       "include": [
         "$(MODULES)/io/analog/manifest.json"
       ]

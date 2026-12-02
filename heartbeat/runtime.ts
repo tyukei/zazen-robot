@@ -10,13 +10,23 @@ import Preference from 'preference'
 import Time from 'time'
 import Timer from 'timer'
 import WiFi from 'wifi'
+import { bridgeTarget, isBridgePeer } from 'heartbeat/bridge-target'
+import { SETTINGS_PORT, settingsGate, startBridgeSettings } from 'heartbeat/bridge-settings'
 import Net from 'net'
 import type AudioOut from 'pins/audioout'
 
 type Ota = { prepare(): void; start(): boolean }
 const ota = Modules.has('heartbeat/ota') ? Modules.importNow('heartbeat/ota') as Ota : undefined
+const lan = Modules.has('heartbeat/bridge-lan') ? Modules.importNow('heartbeat/bridge-lan') as {
+  stationNetwork(): string | undefined
+  settingsCode(): string
+} : undefined
 
 const usbDiagnostic = Modules.importNow('heartbeat/usb-diagnostic') as (state: string) => void
+const SETTINGS_DISPLAY_MS = 10_000
+const BLINK_INTERVAL_MS = 4_800
+const BLINK_DURATION_MS = 200
+const SESSION_RESULT_MS = 5_000
 
 type HeartbeatSettings = {
   source?: 'demo' | 'analog' | 'bridge'
@@ -101,10 +111,24 @@ function startHeartbeat() {
       ? (Modules.importNow('heartbeat/bridge-motion') as () => BridgeMotion)()
       : undefined
   let bridgeReady = !bridgeOnly || simulator != null
-  const showConnection = bridgeOnly && !Modules.has('heartbeat/bridge-motion')
   let lastBridgeResponse: number | undefined
   let lastDisplayState: boolean | undefined
   let inputEnabled = true
+  const target = bridgeTarget(settings.bridge?.host, {
+    read: () => Preference.get('heartbeat', 'bridgeHost'),
+    write: (host) => Preference.set('heartbeat', 'bridgeHost', host),
+  })
+  const gate = settingsGate()
+  let stopSettings: (() => void) | undefined
+  let settingsShownAt: number | undefined
+  let showSessionHeartRate = false
+  const allowPeer = (peer: string) => {
+    const network = lan?.stationNetwork()
+    if (!network) return false
+    const [ip, netmask] = network.split('/')
+    return isBridgePeer(peer, ip, netmask)
+  }
+  const showSettings = source === 'bridge' && simulator == null && lan != null
   const panelSkin = new Skin({ fill: '#14202c' })
   const bpmStyle = new Style({ font: 'OpenSans-Regular-24', color: 'white', horizontal: 'center' })
   const alertStyle = new Style({ font: 'k8x12-88', color: '#ffcc00', horizontal: 'center' })
@@ -114,20 +138,38 @@ function startHeartbeat() {
   const triggerBpmLabel = new Label(null, {
     left: 0, right: 0, bottom: 42, height: 30, style: bpmStyle, string: '', visible: false,
   })
+  const resultStyle = new Style({ font: 'k8x12-32', color: '#62e2c3', horizontal: 'center' })
+  const resultScreen = new Label(null, {
+    left: 0, right: 0, top: 0, bottom: 0, skin: panelSkin, style: resultStyle, string: '', visible: false,
+  })
   let countdownStarted: number | undefined
   let swayStarted: number | undefined
+  let sessionHadAlert = false
+  let resultStarted: number | undefined
   const alertMessageDurationMs = 3000
   let alertStarted: number | undefined
   let alertActive = false
+  const eyeAnimationStarted = Time.ticks
+  let eyesBlinking = false
   const eyes = new Port(null, {
     width: 164, top: 42, height: 50,
     Behavior: class extends Behavior {
       onDraw(port: Port) {
-        for (const x of [0, 120]) port.fillColor('#62e2c3', x, 21, 44, 8)
+        const height = eyesBlinking ? 2 : 8
+        for (const x of [0, 120]) port.fillColor('#62e2c3', x, 25 - height / 2, 44, height)
       }
     },
-  })
-  const value = new Label(null, { left: 0, right: 0, bottom: 9, height: 30, style: bpmStyle, string: '-- BPM' })
+  }) as Port
+  const value = new Label(null, { left: 0, right: 0, bottom: 9, height: 30, style: bpmStyle, string: '' })
+  const settingsStyle = showSettings
+    ? new Style({ font: 'OpenSans-Regular-16', color: '#a9c9dd', horizontal: 'center' })
+    : undefined
+  const settingsURL = showSettings ? new Label(null, {
+    left: 0, right: 0, top: 0, height: 21, style: settingsStyle, string: 'Wi-Fi offline', visible: false,
+  }) : undefined
+  const settingsCode = showSettings ? new Label(null, {
+    left: 0, right: 0, top: 21, height: 20, style: settingsStyle, string: '', visible: false,
+  }) : undefined
 
   const pwmTrace =
     preview && Modules.has('heartbeat/pwm-preview')
@@ -261,6 +303,22 @@ function startHeartbeat() {
   }
 
   const refresh = (now: number) => {
+    const eyePhase = elapsed(now, eyeAnimationStarted) % BLINK_INTERVAL_MS
+    const blinking = eyePhase >= BLINK_INTERVAL_MS - BLINK_DURATION_MS
+    if (eyesBlinking !== blinking) {
+      eyesBlinking = blinking
+      eyes.invalidate()
+    }
+    if (settingsURL && settingsCode) {
+      if (settingsShownAt !== undefined && elapsed(now, settingsShownAt) >= SETTINGS_DISPLAY_MS)
+        settingsShownAt = undefined
+      const visible = settingsShownAt !== undefined
+      const code = visible ? gate.active(now) : undefined
+      if (settingsURL.visible !== visible) settingsURL.visible = visible
+      if (settingsCode.visible !== Boolean(code)) settingsCode.visible = Boolean(code)
+      const text = code ? `Code ${code}` : ''
+      if (settingsCode.string !== text) settingsCode.string = text
+    }
     const bpm = control.advance(now)
     let countdown = 0
     if (countdownStarted !== undefined) {
@@ -280,14 +338,17 @@ function startHeartbeat() {
     }
     const visible = live.received !== undefined && elapsed(now, live.received) < 1000
     const displayBpm = bpm === undefined ? (visible ? live.estimate : undefined) : Math.round(bpm)
-    const bpmText = displayBpm === undefined ? '-- BPM' : `${bpm === undefined ? '~' : ''}${displayBpm} BPM`
-    const highBpm = displayBpm !== undefined && displayBpm >= 140
+    const bpmText = displayBpm === undefined ? '' : String(displayBpm)
+    const highBpm = displayBpm !== undefined && displayBpm >= 100
     const holdingAlert = alertStarted !== undefined && elapsed(now, alertStarted) < alertMessageDurationMs
     const showAlert = swayStarted !== undefined && (highBpm || holdingAlert || alertNodRunning)
     if (showAlert !== alertActive) {
       alertActive = showAlert
       alertStarted = showAlert ? now : undefined
-      if (showAlert) triggerBpmLabel.string = bpmText
+      if (showAlert) {
+        sessionHadAlert = true
+        triggerBpmLabel.string = bpmText
+      }
       if (showAlert && !alertNodRunning && simulator == null) {
         startNods(now, 3)
         playAlertSound()
@@ -297,7 +358,13 @@ function startHeartbeat() {
     const message = countdown > 0 ? String(countdown) : showMessage ? 'カツ！' : ''
     if (messageScreen.string !== message) messageScreen.string = message
     if (messageScreen.visible !== Boolean(message)) messageScreen.visible = Boolean(message)
-    if (triggerBpmLabel.visible !== showMessage) triggerBpmLabel.visible = showMessage
+    const showResult = resultStarted !== undefined && elapsed(now, resultStarted) < SESSION_RESULT_MS
+    const showHeartRate = !showSettings || showSessionHeartRate
+    if (value.visible !== showHeartRate) value.visible = showHeartRate
+    const showTriggerRate = showMessage && showHeartRate
+    if (triggerBpmLabel.visible !== showTriggerRate) triggerBpmLabel.visible = showTriggerRate
+    if (resultScreen.visible !== showResult) resultScreen.visible = showResult
+    if (!showResult) resultStarted = undefined
     if (visible !== liveVisible) graph.invalidate()
     liveVisible = visible
     if (bpm !== undefined) {
@@ -360,19 +427,17 @@ function startHeartbeat() {
       stop?.()
       if (!demo && source === 'analog') stopInput = startAnalog(settings.analog, receive)
       if (!demo && source === 'bridge' && bridgeReady && inputEnabled) {
-        const { host, port = 80, token } = settings.bridge ?? {}
-        if (!host || !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.split('.').some((part) => Number(part) > 255))
-          throw new Error('bridge requires a fixed IPv4 address')
+        const { port = 80, token } = settings.bridge ?? {}
         if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid bridge port')
         if (!token || !/^[A-Za-z0-9_-]{24,128}$/.test(token)) throw new Error('bridge token is required')
-        stopInput = startBridge(host, port, token, receive, showConnection ? (responding, now) => {
+        stopInput = startBridge(target.host, port, token, receive, (responding, now) => {
           if (epoch === sourceEpoch) lastBridgeResponse = responding ? now : undefined
-        } : undefined, (body, now) => {
+        }, (body, now) => {
           if (epoch === sourceEpoch && live.accept(body, now)) {
             refresh(now)
             if (waveBpm === undefined) graph.invalidate()
           }
-        })
+        }, showSettings ? allowPeer : undefined)
       }
     } catch (error) {
       trace(bridgeOnly ? '[heartbeat] check the local bridge settings\n' : `[heartbeat] input unavailable ${error}\n`)
@@ -395,30 +460,48 @@ function startHeartbeat() {
   const pressB = () => {
     const now = Time.ticks
     stopKatsuMode()
+    sessionHadAlert = false
+    resultStarted = undefined
+    settingsShownAt = undefined
+    showSessionHeartRate = true
     countdownStarted = now
     refresh(now)
   }
   const pressC = () => {
+    const now = Time.ticks
+    showSessionHeartRate = false
+    if (countdownStarted !== undefined || swayStarted !== undefined) {
+      resultScreen.string = sessionHadAlert ? '精神が乱れておる。' : 'こころ穏やか'
+      resultStarted = now
+    }
     stopKatsuMode()
-    refresh(Time.ticks)
+    refresh(now)
   }
 
+  const settingsViews = settingsURL && settingsCode ? [settingsURL, settingsCode] : []
   new Application(null, {
     skin: panelSkin,
     touchCount: 1,
     commandListLength: 4096,
     displayListLength: 4096,
-    contents: [eyes, value, graph, messageScreen, triggerBpmLabel],
+    contents: [eyes, value, graph, ...settingsViews, messageScreen, triggerBpmLabel, resultScreen],
   })
 
   const a = platform.button?.a
   if (a) a.onChanged = function () {
     if (!this.read()) return
+    const now = Time.ticks
+    if (showSettings) {
+      showSessionHeartRate = false
+      settingsShownAt = now
+      if (stopSettings && lan && !gate.active(now)) gate.open(lan.settingsCode(), now)
+    }
     if (output) stopNod()
     else {
-      startNods(Time.ticks, 1)
+      startNods(now, 1)
       usbDiagnostic('button-a-nod')
     }
+    refresh(now)
   }
 
   if (preview && simulator.a)
@@ -465,6 +548,14 @@ function startHeartbeat() {
         WiFi.mode = WiFi.Mode.station
         const options = { ssid, password }
         let retry: ReturnType<typeof Timer.set> | undefined
+        let bridgeLocalIP: string | undefined
+        const closeSettings = () => {
+          const stop = stopSettings
+          stopSettings = undefined
+          gate.close()
+          if (settingsURL) settingsURL.string = 'Wi-Fi offline'
+          try { stop?.() } catch { usbDiagnostic('bridge-settings-stop-error') }
+        }
         const reconnect = () => {
           if (retry !== undefined) return
           retry = Timer.set(() => {
@@ -480,22 +571,48 @@ function startHeartbeat() {
         new WiFi(options, (message) => {
           if (message === WiFi.gotIP) {
             usbDiagnostic('wifi-connected')
+            const ip = Net.get('IP')
             if (ota) {
-              const ip = Net.get('IP')
               if (typeof ip === 'string' && ota.start()) usbDiagnostic(`ota-ready ${ip}`)
               else usbDiagnostic('ota-start-error')
             }
             if (retry !== undefined) Timer.clear(retry)
             retry = undefined
-            if (bridgeOnly && !bridgeReady) {
+            if (typeof ip === 'string' && (ip !== bridgeLocalIP || (settingsURL && !stopSettings))) {
+              const changed = ip !== bridgeLocalIP
+              bridgeLocalIP = ip
               bridgeReady = true
-              switchSource(false)
+              if (changed) switchSource(demo)
+              if (settingsURL) {
+                closeSettings()
+                try {
+                  stopSettings = startBridgeSettings({
+                    ip, gate, allowPeer, now: () => Time.ticks,
+                    current: () => ({
+                      host: target.host,
+                      ready: bridgeReady && inputEnabled && !demo,
+                      receiving: lastBridgeResponse !== undefined && elapsed(Time.ticks, lastBridgeResponse) < PULSE_TIMEOUT_MS,
+                    }),
+                    save: (host) => {
+                      const result = target.save(host)
+                      if (result === 'saved') switchSource(demo)
+                      return result
+                    },
+                  })
+                  settingsURL.string = `http://${ip}:${SETTINGS_PORT}`
+                } catch {
+                  settingsURL.string = 'Settings unavailable'
+                  usbDiagnostic('bridge-settings-start-error')
+                }
+              }
             }
           } else if (message === WiFi.disconnected) {
             usbDiagnostic('wifi-disconnected')
-            if (bridgeOnly && bridgeReady) {
+            bridgeLocalIP = undefined
+            closeSettings()
+            if (bridgeReady) {
               bridgeReady = false
-              switchSource(false)
+              switchSource(demo)
             }
             reconnect()
           }

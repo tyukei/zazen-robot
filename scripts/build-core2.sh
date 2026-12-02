@@ -34,19 +34,35 @@ else
   ota=false
 fi
 
-python3 - "$project/sdkconfig.mc" "$ota" <<'PY'
+python3 - "$project" "$ota" <<'PY'
 from pathlib import Path
 import sys
 
-path = Path(sys.argv[1])
+project = Path(sys.argv[1])
+path = project / "sdkconfig.mc"
 lines = path.read_text().splitlines()
 # ESP-IDF 6.0's Kconfig loader can fail on disabled options in unset choices.
 options = [line for line in lines if not (line.startswith("CONFIG_") and line.endswith(("=n", "=")))]
 if sys.argv[2] == "true":
     options += ["CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y", "CONFIG_ESP_HTTPS_SERVER_ENABLE=y"]
+    # HTTPS uses three internal sockets in addition to its two client sockets.
+    # Leave room for the settings server and heartbeat connection as well.
+    socket_option = "CONFIG_LWIP_MAX_SOCKETS="
+    for config_path, config_options in [(path, options), (project / "sdkconfig", None)]:
+        if config_options is None:
+            if not config_path.exists():
+                continue
+            config_options = config_path.read_text().splitlines()
+        sockets = max([8] + [int(line.removeprefix(socket_option))
+                             for line in config_options if line.startswith(socket_option)])
+        config_options[:] = [line for line in config_options if not line.startswith(socket_option)]
+        config_options.append(f"{socket_option}{sockets}")
+        if config_path != path:
+            config_path.write_text("\n".join(config_options) + "\n")
 path.write_text("\n".join(options) + "\n")
 PY
 
 make "${make_options[@]}" FONTBM="$MODDABLE/build/bin/lin/release/fontbm" precursor
-idf.py -C "$project" build
+idf.py -C "$project" -D ESP32_SUBCLASS=esp32 -D ESP32=1 -D "TMP_DIR=$build" \
+  -D "SDKCONFIG_DEFAULTS=$project/sdkconfig.mc" -D "SDKCONFIG_HEADER=$project/build/config/sdkconfig.h" build
 echo "Application image: $project/build/xs_esp32.bin"

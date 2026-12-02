@@ -7,8 +7,15 @@ https://github.com/user-attachments/assets/c59fe0d2-15c1-49a8-96bb-294ed573f1a5
 https://github.com/user-attachments/assets/c6f116c9-f61e-4aff-abb0-37ae08667635
 
 
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/ec4f1f3d-94be-4979-9fe2-f5c8fea8c19f" />
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/49c7b7e9-ea3b-4601-8981-3bf25df359d1" />
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/b516e96f-e74e-4607-b171-f7dc59364d7e" />
 
-![座禅中、カウントダウン、カツ！の画面イメージ](docs/screen-demo.png)
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/0730ae7c-f606-4aae-ae5f-36a07fa56b6d" />
+
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/832ca9bd-3dbc-49ee-8a90-13d673d03bd8" />
+
+<img width="516" height="907" alt="image" src="https://github.com/user-attachments/assets/92e89960-6276-4ef4-876d-9eba26769bd6" />
 
 ## 始め方
 

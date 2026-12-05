@@ -1,6 +1,6 @@
-# 座禅ロボット
+# The Zenn Robot
 
-座禅中の心拍を表示し、100 BPM以上になると音と首の動きで「カツ！」と知らせるスタックちゃんです。
+坐禅を組むような心持ちでZennの記事を書くためのスタックちゃんです。書き始める前や作業の合間に指先で脈を測り、表示された心拍数が100 BPM以上になると、画面と打音、ハリセンの動きで「カツ！」と知らせます。
 
 https://github.com/user-attachments/assets/c59fe0d2-15c1-49a8-96bb-294ed573f1a5
 
@@ -22,11 +22,11 @@ https://github.com/user-attachments/assets/c6f116c9-f61e-4aff-abb0-37ae08667635
 [Moddable・ESP-IDFをインストール](docs/install.md)してから実行します。
 
 ```sh
-git clone https://github.com/tyukei/zazen-robot.git
+git clone https://github.com/tyukei/the-zenn-robot.git
 ```
 
 ```sh
-cd zazen-robot
+cd the-zenn-robot
 ```
 
 ```sh

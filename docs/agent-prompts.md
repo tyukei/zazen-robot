@@ -5,7 +5,7 @@ Codexなどのコードエージェントに、使いたい方をコピーして
 ## 初回セットアップ
 
 ```text
-https://github.com/tyukei/zazen-robot のREADMEとdocs/install.md、docs/setup.mdを読み、このPCで座禅ロボットを初回セットアップしてください。既存のツールを確認し、不足しているModdable 8.3.0、ESP-IDF 6.0、fontbm、TypeScript 6を用意してください。まずデモ版をビルドし、接続先がM5Stack Core2だと確認できたUSBポートに書き込んでください。実測用の送信機がある場合は受信仕様を確認し、ローカルのmanifest.local.jsonを使って実測版もビルド・書き込みしてください。認証情報は表示・コミットせず、動作を確認できた範囲とBで開始・Cで停止する手順を短く伝えてください。
+https://github.com/tyukei/the-zenn-robot のREADMEとdocs/install.md、docs/setup.mdを読み、このPCでThe Zenn Robotを初回セットアップしてください。既存のツールを確認し、不足しているModdable 8.3.0、ESP-IDF 6.0、fontbm、TypeScript 6を用意してください。まずデモ版をビルドし、接続先がM5Stack Core2だと確認できたUSBポートに書き込んでください。実測用の送信機がある場合は受信仕様を確認し、ローカルのmanifest.local.jsonを使って実測版もビルド・書き込みしてください。認証情報は表示・コミットせず、動作を確認できた範囲とBで開始・Cで停止する手順を短く伝えてください。
 ```
 
 ## 2回目以降の起動
